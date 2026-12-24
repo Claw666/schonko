@@ -361,8 +361,6 @@ function light() {
     }
     for (const i of [0, 1]) look[i] += (goal[i] - look[i]) * .07;
     const beat = Math.max(0, Math.sin(time * 5.2)) ** 6 + .5 * Math.max(0, Math.sin(time * 5.2 - .9)) ** 6;
-    const lid = time % 6.4;
-    const blink = lid < .12 ? lid / .12 : lid < .17 ? 1 : Math.max(0, 1 - (lid - .17) / .24);
     const wanted = places[mixed > .5 ? to : from].shape === 'heart' ? [PINK, PINK] : COLORS[root.dataset.part];
     for (const i of [0, 1]) for (const k of [0, 1, 2]) colors[i][k] += (wanted[i][k] - colors[i][k]) * (calm.matches ? 1 : .05);
 
@@ -375,7 +373,7 @@ function light() {
     gl.uniform2fv(uniform.look, calm.matches ? [0, 0] : look);
     gl.uniform1f(uniform.mixed, mixed);
     gl.uniform1f(uniform.time, calm.matches ? 0 : time % 3600);
-    gl.uniform1f(uniform.blink, calm.matches ? 0 : blink * blink * (3 - 2 * blink));
+    gl.uniform1f(uniform.blink, 0);
     gl.uniform1f(uniform.beat, calm.matches ? 0 : beat);
     gl.uniform1f(uniform.start, calm.matches ? 1 : clamp((now - began) / 2300));
     gl.uniform3fv(uniform.left, colors[0]);
