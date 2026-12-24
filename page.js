@@ -1,6 +1,7 @@
 const root = document.documentElement;
 const all = (what, from = document) => [...from.querySelectorAll(what)];
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
+const touch = matchMedia('(hover: none)').matches;
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 
 /* Color and menu follow the part you look at */
@@ -24,10 +25,14 @@ const seen = new IntersectionObserver(entries => {
     seen.unobserve(entry.target);
   }
 }, { rootMargin: '0px 0px -12% 0px' });
-for (const part of all('.open h2, .open p, .words, .small li, .reading, .three > div, .way li, .built, .family li, .next, .radar, .guard h3, .guard > div > p, .guard li, .loads h3, .loads > p, .loads dl > div, .bye')) {
+for (const part of all('.open h2, .open p, .words, .small li, .reading, .three > div, .way li, .built, .family li, .next, .radar, .guard h3, .guard > div > p, .guard li, .loads h3, .loads > p, .loads dl > div, .bye' + (touch ? ', .screen, .compare .shot' : ''))) {
   part.classList.add('rise');
   seen.observe(part);
 }
+
+/* What you can't see stands still */
+const near = new IntersectionObserver(entries => entries.forEach(entry => entry.target.classList.toggle('live', entry.isIntersecting)));
+for (const part of all('.sub, .soon, .way, .radar')) near.observe(part);
 
 /* Pictures lean towards the pointer */
 if (matchMedia('(hover: hover) and (pointer: fine)').matches && !calm.matches) {
@@ -85,6 +90,12 @@ const films = all('.film').map(film => {
   const screen = film.querySelector('.screen');
   const spill = film.querySelector('.spill');
   const paint = spill.getContext('2d');
+  /* A phone fades the edges itself, because a big blur on every frame is too much for it */
+  const fades = touch ? [[32, 0], [0, 18]].map(to => {
+    const fade = paint.createLinearGradient(0, 0, ...to);
+    [0, .22, .78, 1].forEach((at, i) => fade.addColorStop(at, i % 3 ? '#000' : 'transparent'));
+    return fade;
+  }) : [];
   const keys = document.createElement('div');
   keys.className = 'keys';
   keys.innerHTML = '<button type="button" class="big"></button><button type="button"></button><button type="button"></button>';
@@ -104,8 +115,13 @@ const films = all('.film').map(film => {
   }
   function light() {
     if (video.paused) return;
-    if (video.readyState > 1) paint.drawImage(video, 0, 0, 32, 18);
-    setTimeout(light, 80);
+    if (video.readyState > 1) {
+      paint.globalCompositeOperation = 'copy';
+      paint.drawImage(video, 0, 0, 32, 18);
+      paint.globalCompositeOperation = 'destination-in';
+      for (paint.fillStyle of fades) paint.fillRect(0, 0, 32, 18);
+    }
+    setTimeout(light, touch ? 160 : 80);
   }
   const start = () => video.play().catch(() => {});
   function toggle() {
@@ -314,30 +330,51 @@ uniform float bright;
 varying float light, tint, side, fresh;
 void main() {
   float d = length(gl_PointCoord - .5);
-  float glow = smoothstep(.5, .08, d);
+  float glow = min(1., smoothstep(.5, .08, d) * light * bright);
   vec3 color = mix(mix(left, right, side), vec3(.1, .5, 1.), smoothstep(.12, .6, fresh));
-  gl_FragColor = vec4(mix(color, vec3(1.), max(smoothstep(.84, 1., tint) * .7, smoothstep(.93, 1., fresh) * .85)), glow * light * bright);
+  gl_FragColor = vec4(mix(color * 1.2, vec3(1.), max(smoothstep(.8, 1., tint) * .8, smoothstep(.93, 1., fresh) * .85)), glow * glow);
+}`;
+
+/* The soft light at the top of the page, with a little noise against stripes */
+const WASH = `
+precision highp float;
+uniform vec3 left, right;
+uniform vec2 size;
+uniform float start;
+float lamp(vec2 at, float x) {
+  float far = max(size.x, size.y);
+  return .16 * start * max(0., 1. - length((at - vec2(x, 1.08) * size) / (vec2(.7, .58) * far)) / .7);
+}
+void main() {
+  vec3 color = mix(vec3(.0196, .0275, .0431), right, lamp(gl_FragCoord.xy, .74));
+  color = mix(color, left, lamp(gl_FragCoord.xy, .26));
+  gl_FragColor = vec4(color + (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - .5) / 255., 1.);
 }`;
 
 function light() {
   const canvas = document.querySelector('#light');
-  const gl = canvas.getContext('webgl', { antialias: false, premultipliedAlpha: false, powerPreference: 'low-power' });
+  const gl = canvas.getContext('webgl', { alpha: false, antialias: false, depth: false, powerPreference: 'low-power' });
   if (!gl) return root.classList.add('flat');
-  const program = gl.createProgram();
-  for (const [type, code] of [[gl.VERTEX_SHADER, VERTEX], [gl.FRAGMENT_SHADER, FRAGMENT]]) {
-    const shader = gl.createShader(type);
-    gl.shaderSource(shader, code);
-    gl.compileShader(shader);
-    if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
-      root.classList.add('flat');
-      return console.error(gl.getShaderInfoLog(shader));
-    }
-    gl.attachShader(program, shader);
-  }
-  gl.linkProgram(program);
-  gl.useProgram(program);
+  const link = (...codes) => {
+    const program = gl.createProgram();
+    codes.forEach((code, i) => {
+      const shader = gl.createShader(i ? gl.FRAGMENT_SHADER : gl.VERTEX_SHADER);
+      gl.shaderSource(shader, code);
+      gl.compileShader(shader);
+      gl.attachShader(program, shader);
+    });
+    gl.bindAttribLocation(program, 5, 'corner');
+    gl.linkProgram(program);
+    if (gl.getProgramParameter(program, gl.LINK_STATUS)) return program;
+    root.classList.add('flat');
+    console.error(gl.getProgramInfoLog(program));
+  };
+  const wash = link('attribute vec2 corner; void main() { gl_Position = vec4(corner, 0., 1.); }', WASH);
+  const program = link(VERTEX, FRAGMENT);
+  if (!wash || !program) return;
 
-  const count = innerWidth < 760 ? 8000 : 17000;
+  const small = innerWidth < 760;
+  const count = small ? 8000 : 17000;
   document.querySelector('#points').textContent = count.toLocaleString('en');
   const rand = random(20261224);
   const shapes = { eye: eye(count, rand), screen: screenEdge(count, rand), heart: heart(count, rand), discs: discs(count, rand) };
@@ -348,24 +385,32 @@ function light() {
   shapes.eye.sort(() => rand() - .5);
   for (let i = 0; i < count; i++) points.set([...names.flatMap(name => shapes[name][i]), ...seeds[i]], i * stride);
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(5);
+  gl.vertexAttribPointer(5, 2, gl.FLOAT, false, 0, 0);
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
   gl.bufferData(gl.ARRAY_BUFFER, points, gl.STATIC_DRAW);
   ['a', 'b', 'c', 'd', 's'].forEach((name, i) => {
     const at = gl.getAttribLocation(program, name);
     gl.enableVertexAttribArray(at);
     gl.vertexAttribPointer(at, 4, gl.FLOAT, false, stride * 4, i * 16);
   });
+  const washes = Object.fromEntries(['left', 'right', 'size', 'start'].map(name => [name, gl.getUniformLocation(wash, name)]));
   const uniform = Object.fromEntries(['from', 'to', 'boxFrom', 'boxTo', 'size', 'look', 'mixed', 'time', 'blink', 'dots', 'start', 'beat', 'left', 'right', 'bright', 'rim'].map(name => [name, gl.getUniformLocation(program, name)]));
+  gl.useProgram(program);
   gl.uniform2fv(uniform.rim, RIM);
-  gl.enable(gl.BLEND);
   gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
 
   const places = all('[data-shape]').map(element => ({ element, shape: element.dataset.shape, is: names.map(name => Number(name === element.dataset.shape)) }));
-  let ratio = 1;
+  let [ratio, fine, wide, high] = [1, 1, 0, 0];
+  /* A phone's address bar comes and goes: that changes the window, but not the canvas */
   function fit() {
-    ratio = Math.min(devicePixelRatio || 1, 2);
-    canvas.width = Math.round(innerWidth * ratio);
-    canvas.height = Math.round(innerHeight * ratio);
-    gl.viewport(0, 0, canvas.width, canvas.height);
+    [wide, high] = [canvas.clientWidth, canvas.clientHeight];
+    ratio = Math.min(devicePixelRatio || 1, small ? 1.5 : 2) * fine;
+    const [w, h] = [Math.round(wide * ratio), Math.round(high * ratio)];
+    if (canvas.width === w && canvas.height === h) return;
+    [canvas.width, canvas.height] = [w, h];
+    gl.viewport(0, 0, w, h);
   }
   addEventListener('resize', fit);
   fit();
@@ -384,8 +429,8 @@ function light() {
   function box({ element, shape }) {
     const r = (shape === 'screen' ? element.querySelector('.screen') : element).getBoundingClientRect();
     const [w, h] = [r.width / 2, r.height / 2];
-    const x = r.left + w - innerWidth / 2;
-    const y = innerHeight / 2 - r.top - h;
+    const x = r.left + w - wide / 2;
+    const y = high / 2 - r.top - h;
     if (shape === 'screen') return [x, y, w, h];
     if (shape === 'heart') return [x, y + h * .06, w * 1.16, h * 1.28];
     const s = shape === 'eye' ? Math.min(w * .98, h * 1.62, 620) : Math.min(w * .98, h * 1.7);
@@ -402,58 +447,72 @@ function light() {
     return t < .1 ? 1 : (1 - (t - .1) / .18) ** 2;
   }
 
-  let began = 0;
+  let [began, last, pace, frame] = [0, 0, 16, 0];
   const [BLUE, RED, GREEN, PINK] = [[.1, .5, 1], [1, .2, .15], [.16, .78, .32], [1, .22, .42]];
   const COLORS = { home: [BLUE, RED], stream: [BLUE, BLUE], control: [RED, RED], photos: [GREEN, GREEN] };
   const colors = structuredClone(COLORS.home);
   function draw(now) {
+    if (!calm.matches) frame = requestAnimationFrame(draw);
     began ||= now;
-    const time = now / 1000;
     const boxes = places.map(box);
+    /* Only dust in sight: a few frames are enough */
+    const quiet = boxes.every(b => Math.abs(b[1]) > high / 2 + b[3] * 1.4);
+    const step = Math.min(now - last, 100);
+    if (quiet && !calm.matches && step < 45) return;
+    last = now;
+    if (!quiet && step < 100) pace += (step - pace) * .03;
+    if (pace > 22 && fine === 1 && now - began > 3000) {
+      fine = .75;
+      fit();
+    }
+    const ease = much => calm.matches ? 1 : 1 - (1 - much) ** (step / 16.7);
+    const time = now / 1000;
     const next = boxes.findIndex(b => b[1] < 0);
     const to = next === -1 ? boxes.length - 1 : next;
     const from = Math.max(0, next === -1 ? to : next - 1);
     /* Halfway means: the one before is as far above the middle as the next one is below it */
     const [up, down] = [Math.abs(boxes[from][1]), Math.abs(boxes[to][1])];
-    const near = Math.min(up, down) / innerHeight;
+    const near = Math.min(up, down) / high;
     let mixed = from === to ? 1 : clamp((up / (up + down || 1) - .25) / .5);
-    if (up + down > innerHeight * 2.4) mixed = up < down ? 0 : 1;
+    if (up + down > high * 2.4) mixed = up < down ? 0 : 1;
 
     if (now - pointer > 3500) {
       goal[0] = Math.sin(time * .5) * .55;
       goal[1] = Math.sin(time * .37) * .3;
     }
-    for (const i of [0, 1]) look[i] += (goal[i] - look[i]) * .07;
+    for (const i of [0, 1]) look[i] += (goal[i] - look[i]) * ease(.07);
     const beat = Math.max(0, Math.sin(time * 5.2)) ** 6 + .5 * Math.max(0, Math.sin(time * 5.2 - .9)) ** 6;
     const wanted = places[mixed > .5 ? to : from].shape === 'heart' ? [PINK, PINK] : COLORS[root.dataset.part];
-    for (const i of [0, 1]) for (const k of [0, 1, 2]) colors[i][k] += (wanted[i][k] - colors[i][k]) * (calm.matches ? 1 : .05);
+    for (const i of [0, 1]) for (const k of [0, 1, 2]) colors[i][k] += (wanted[i][k] - colors[i][k]) * ease(.05);
 
-    gl.clear(gl.COLOR_BUFFER_BIT);
+    const start = calm.matches ? 1 : clamp((now - began) / 1800);
+    gl.disable(gl.BLEND);
+    gl.useProgram(wash);
+    gl.uniform3fv(washes.left, colors[0]);
+    gl.uniform3fv(washes.right, colors[1]);
+    gl.uniform2f(washes.size, canvas.width, canvas.height);
+    gl.uniform1f(washes.start, start);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.enable(gl.BLEND);
+    gl.useProgram(program);
     gl.uniform4fv(uniform.from, places[from].is);
     gl.uniform4fv(uniform.to, places[to].is);
     gl.uniform4fv(uniform.boxFrom, boxes[from]);
     gl.uniform4fv(uniform.boxTo, boxes[to]);
-    gl.uniform2f(uniform.size, innerWidth, innerHeight);
+    gl.uniform2f(uniform.size, wide, high);
     gl.uniform2fv(uniform.look, calm.matches ? [0, 0] : look);
     gl.uniform1f(uniform.mixed, mixed);
     gl.uniform1f(uniform.time, calm.matches ? 0 : time % 3600);
     gl.uniform1f(uniform.blink, calm.matches ? 0 : lids(time));
     gl.uniform1f(uniform.beat, calm.matches ? 0 : beat);
-    gl.uniform1f(uniform.start, calm.matches ? 1 : clamp((now - began) / 1800));
+    gl.uniform1f(uniform.start, start);
     gl.uniform3fv(uniform.left, colors[0]);
     gl.uniform3fv(uniform.right, colors[1]);
-    const bright = 1.3 - clamp((near - .5) * 1.4, 0, .75);
-    const dots = (innerWidth < 760 ? 2.1 : 2.6) * ratio;
-    /* The glow is every fourth point again, big and soft */
-    for (const [n, dot, much] of [[count >> 2, dots * 8, .05], [count, dots, 1]]) {
-      gl.uniform1f(uniform.dots, dot);
-      gl.uniform1f(uniform.bright, bright * much);
-      gl.drawArrays(gl.POINTS, 0, n);
-    }
-    if (!calm.matches && !document.hidden) requestAnimationFrame(draw);
+    gl.uniform1f(uniform.dots, (small ? 2.1 : 2.6) * ratio);
+    gl.uniform1f(uniform.bright, 1.3 - clamp((near - .5) * 1.4, 0, .75));
+    gl.drawArrays(gl.POINTS, 0, count);
   }
-  requestAnimationFrame(draw);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && !calm.matches) requestAnimationFrame(draw); });
-  if (calm.matches) for (const what of ['scroll', 'resize']) addEventListener(what, () => requestAnimationFrame(draw), { passive: true });
+  frame = requestAnimationFrame(draw);
+  if (calm.matches) for (const what of ['scroll', 'resize']) addEventListener(what, () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(draw); }, { passive: true });
 }
 light();
