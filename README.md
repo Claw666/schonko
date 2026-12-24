@@ -11,3 +11,5 @@ python3 -m http.server 4173
 ```
 
 The pictures of Control show my real page. The films in Stream are made up, and their posters use photos from the public domain (CC0). The names are on the page.
+
+After a change to `style.css` or `page.js`, raise their `?v=` number in `index.html`. Cloudflare keeps the old file for hours.

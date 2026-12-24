@@ -114,11 +114,13 @@ const films = all('.film').map(film => {
 /* Light: one cloud of points that becomes the eye, the screen, a heart and the two drives */
 const EYE = 'M699 1028C647 933 745 855 904 797C991 765 1092 752 1195 764C1137 770 1082 783 1037 808C1071 835 1089 877 1089 927C1089 1011 1022 1078 939 1078C869 1078 813 1030 796 968C746 953 703 978 699 1028ZM990 829C946 847 898 866 862 892C845 904 839 918 842 937C850 988 891 1022 939 1022C993 1022 1037 977 1037 922C1037 883 1018 848 990 829Z';
 
+const OPENING = EYE.slice(EYE.lastIndexOf('M'));
+
 function random(seed) {
   return () => (seed = seed * 16807 % 2147483647) / 2147483647;
 }
 
-/* Every shape is about 2 wide around 0. The fourth number says what moves along: 1 is the pupil. */
+/* Every shape is about 2 wide around 0. The fourth number says what moves: 1 is the pupil, 2 the eyelid. */
 function eye(count, rand) {
   const size = 420;
   const canvas = Object.assign(document.createElement('canvas'), { width: size, height: size });
@@ -126,8 +128,20 @@ function eye(count, rand) {
   const scale = size / 560;
   paint.setTransform(scale, 0, 0, scale, size / 2 - 921 * scale, size / 2 - 915 * scale);
   paint.fill(new Path2D(EYE), 'evenodd');
-  const { data } = paint.getImageData(0, 0, size, size);
-  const on = (x, y) => data[(y * size + x) * 4 + 3] > 127;
+  const read = () => {
+    const { data } = paint.getImageData(0, 0, size, size);
+    return (x, y) => data[(y * size + x) * 4 + 3] > 127;
+  };
+  const on = read();
+  paint.clearRect(0, 0, 2000, 2000);
+  paint.fill(new Path2D(OPENING));
+  const open = read();
+  /* Every column of the opening: where the lid starts and how far it can fall */
+  const lid = [];
+  for (let x = 0; x < size; x++) {
+    const rows = Array.from({ length: size }, (_, y) => y).filter(y => open(x, y));
+    for (let i = 0; i < rows.length; i++) lid.push([x, rows[0], rows.length]);
+  }
   const inside = [];
   const edge = [];
   for (let y = 1; y < size - 1; y++) {
@@ -143,7 +157,12 @@ function eye(count, rand) {
       const a = rand() * 6.2832;
       return [(903 + Math.cos(a) * r - 921) / 280, -(906 + Math.sin(a) * r - 915) / 280, .16, 1];
     }
-    const from = i < count * .42 ? edge : inside;
+    if (i < count * .3) {
+      const [x, y, fall] = lid[Math.floor(rand() * lid.length)];
+      const down = rand() < .28 ? 1 - rand() * .05 : rand();
+      return [(x + rand() - size / 2) / size * 2, -(y - size / 2) / size * 2, -fall * down / size * 2, 2];
+    }
+    const from = i < count * .54 ? edge : inside;
     const [x, y] = from[Math.floor(rand() * from.length)];
     return [(x + rand() - size / 2) / size * 2, -(y + rand() - size / 2) / size * 2, (rand() - .5) * .22, 0];
   });
@@ -188,12 +207,21 @@ uniform vec2 size, look;
 uniform float mixed, time, blink, dots, start, beat;
 varying float light, tint, side;
 
-vec2 place(vec4 which, vec4 box) {
+/* The third number is how much of the light is left */
+vec3 place(vec4 which, vec4 box) {
   vec4 p = a * which.x + b * which.y + c * which.z + d * which.w;
   vec3 at = p.xyz;
+  float shown = 1.;
   if (which.x > .5) {
-    at.y = mix(at.y, .04, blink * .93);
-    if (p.w > .5) at.xy += look * vec2(.075, .05);
+    if (p.w > 1.5) {
+      at = vec3(p.x, p.y + p.z * blink, 0.);
+      shown = mix(.08, 1.9, sqrt(blink));
+    } else if (p.w > .5) {
+      at.xy += look * vec2(.075, .05);
+      float upper = .6155 * at.x + .1556;
+      float lower = -.025 - sqrt(max(0., .125 - (at.x - .064) * (at.x - .064)));
+      shown = 1. - step(.02, blink) * smoothstep(-.015, .015, at.y - mix(upper, lower, blink));
+    }
     at.xy += look * at.z * .3;
     at.xy += .004 * vec2(sin(time * .9 + s.x * 40.), cos(time * .8 + s.y * 40.));
   } else if (which.y > .5) {
@@ -209,12 +237,13 @@ vec2 place(vec4 which, vec4 box) {
     at.xy = mat2(cos(lean), sin(lean), -sin(lean), cos(lean)) * at.xy;
     at.xy += vec2(hand * .5, hand * -.05) + look * .02 + p.z * .5;
   }
-  return box.xy + at.xy * box.zw;
+  return vec3(box.xy + at.xy * box.zw, shown);
 }
 
 void main() {
   float own = smoothstep(s.z * .5, s.z * .5 + .5, mixed);
-  vec2 p = mix(place(from, boxFrom), place(to, boxTo), own);
+  vec3 there = mix(place(from, boxFrom), place(to, boxTo), own);
+  vec2 p = there.xy;
   float way = sin(own * 3.1416);
   p += way * size.y * .13 * vec2(sin(s.x * 30. + time * .7), cos(s.y * 30. + time * .6));
   float dust = step(.93, s.w);
@@ -224,7 +253,7 @@ void main() {
   p = mix(p, far, dust);
   gl_Position = vec4(p / size * 2., 0., 1.);
   float twinkle = .72 + .28 * sin(time * (1. + s.y * 2.) + s.x * 60.);
-  light = mix(twinkle * mix(.8, .55, way), .3 * twinkle, dust) * mix(.4, 1., come);
+  light = mix(there.z * twinkle * mix(.8, .55, way), .3 * twinkle, dust) * mix(.4, 1., come);
   tint = s.y;
   side = step(s.w, smoothstep(-.42, .42, p.x / size.y));
   gl_PointSize = dots * (.75 + s.x * s.x * 1.5);
@@ -333,6 +362,7 @@ function light() {
     for (const i of [0, 1]) look[i] += (goal[i] - look[i]) * .07;
     const beat = Math.max(0, Math.sin(time * 5.2)) ** 6 + .5 * Math.max(0, Math.sin(time * 5.2 - .9)) ** 6;
     const lid = time % 6.4;
+    const blink = lid < .12 ? lid / .12 : lid < .17 ? 1 : Math.max(0, 1 - (lid - .17) / .24);
     const wanted = places[mixed > .5 ? to : from].shape === 'heart' ? [PINK, PINK] : COLORS[root.dataset.part];
     for (const i of [0, 1]) for (const k of [0, 1, 2]) colors[i][k] += (wanted[i][k] - colors[i][k]) * (calm.matches ? 1 : .05);
 
@@ -345,7 +375,7 @@ function light() {
     gl.uniform2fv(uniform.look, calm.matches ? [0, 0] : look);
     gl.uniform1f(uniform.mixed, mixed);
     gl.uniform1f(uniform.time, calm.matches ? 0 : time % 3600);
-    gl.uniform1f(uniform.blink, calm.matches || lid > .24 ? 0 : Math.sin(lid / .24 * Math.PI));
+    gl.uniform1f(uniform.blink, calm.matches ? 0 : blink * blink * (3 - 2 * blink));
     gl.uniform1f(uniform.beat, calm.matches ? 0 : beat);
     gl.uniform1f(uniform.start, calm.matches ? 1 : clamp((now - began) / 2300));
     gl.uniform3fv(uniform.left, colors[0]);
