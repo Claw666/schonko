@@ -24,7 +24,7 @@ const seen = new IntersectionObserver(entries => {
     seen.unobserve(entry.target);
   }
 }, { rootMargin: '0px 0px -12% 0px' });
-for (const part of all('.open h2, .open p, .words, .small li, .reading, .three > div, .way li, .built, .family li, .next, .bye')) {
+for (const part of all('.open h2, .open p, .words, .small li, .reading, .three > div, .way li, .built, .family li, .next, .loads h3, .loads > p, .loads dl > div, .bye')) {
   part.classList.add('rise');
   seen.observe(part);
 }
@@ -44,6 +44,32 @@ if (matchMedia('(hover: hover) and (pointer: fine)').matches && !calm.matches) {
 for (const range of all('.compare input')) {
   range.addEventListener('input', () => range.parentElement.style.setProperty('--cut', `${range.value}%`));
 }
+
+/* What this page loaded, measured by the browser that shows it. Browsers don't agree on films, so they are left out. */
+function weigh() {
+  const files = [...performance.getEntriesByType('navigation'), ...performance.getEntriesByType('resource')].filter(file => file.name.startsWith(location.origin) && !file.name.includes('.mp4'));
+  const code = ['', '.css', '.js'].map((end, i) => i ? files.find(file => new URL(file.name).pathname.endsWith(end)) : files[0]);
+  const sum = list => list.reduce((total, file) => total + file.encodedBodySize, 0);
+  if (!code.every(file => file?.encodedBodySize)) return;
+  const text = bytes => bytes < 1e5 ? `${Math.round(bytes / 1000)} KB` : `${(bytes / 1e6).toFixed(1)} MB`;
+  const show = (id, value) => { document.querySelector(id).textContent = value; };
+  all('.loads .bar i').forEach((part, i) => { part.style.flexGrow = code[i].decodedBodySize / 1000; });
+  all('.loads li b').forEach((part, i) => { part.textContent = text(code[i].decodedBodySize); });
+  show('#code', text(sum(code)));
+  weigh.first ??= text(sum(files));
+  show('#first', weigh.first);
+  show('#sofar', `Up to here your browser loaded ${text(sum(files))} in ${new Set(files.map(file => file.name)).size} files. The films come on top, up to 9 MB each if you watch to the end.`);
+  document.querySelector('#sofar').hidden = false;
+}
+addEventListener('load', () => {
+  const start = () => {
+    if (weigh.first) return;
+    weigh();
+    new IntersectionObserver(entries => entries.some(entry => entry.isIntersecting) && weigh(), { threshold: [0, .3, .6, 1] }).observe(document.querySelector('.loads'));
+  };
+  setTimeout(start, 1200);
+  addEventListener('scroll', start, { once: true, passive: true });
+});
 
 /* The two films: they play while you see them, and their light spills over the edge */
 const ICON = {
@@ -116,11 +142,14 @@ const EYE = 'M699 1028C647 933 745 855 904 797C991 765 1092 752 1195 764C1137 77
 
 const OPENING = EYE.slice(EYE.lastIndexOf('M'));
 
+/* Top and bottom of the opening in 48 columns: what is behind a lid or the brow is out of sight */
+const RIM = new Float32Array(96);
+
 function random(seed) {
   return () => (seed = seed * 16807 % 2147483647) / 2147483647;
 }
 
-/* Every shape is about 2 wide around 0. The fourth number says what moves: 1 is the pupil, 2 the eyelid. */
+/* Every shape is about 2 wide around 0. The fourth number says what moves: 1 is the pupil, 2 and 3 the lids. */
 function eye(count, rand) {
   const size = 420;
   const canvas = Object.assign(document.createElement('canvas'), { width: size, height: size });
@@ -136,11 +165,15 @@ function eye(count, rand) {
   paint.clearRect(0, 0, 2000, 2000);
   paint.fill(new Path2D(OPENING));
   const open = read();
-  /* Every column of the opening: where the lid starts and how far it can fall */
   const lid = [];
   for (let x = 0; x < size; x++) {
     const rows = Array.from({ length: size }, (_, y) => y).filter(y => open(x, y));
     for (let i = 0; i < rows.length; i++) lid.push([x, rows[0], rows.length]);
+  }
+  for (let i = 0; i < 48; i++) {
+    const x = Math.round((.7 + i * .72 / 47) * size / 2);
+    const rows = Array.from({ length: size }, (_, y) => y).filter(y => open(x, y));
+    RIM.set(rows.length ? [1 - rows[0] / size * 2, 1 - (rows.at(-1) + 1) / size * 2] : [-1, 1], i * 2);
   }
   const inside = [];
   const edge = [];
@@ -159,8 +192,10 @@ function eye(count, rand) {
     }
     if (i < count * .3) {
       const [x, y, fall] = lid[Math.floor(rand() * lid.length)];
-      const down = rand() < .28 ? 1 - rand() * .05 : rand();
-      return [(x + rand() - size / 2) / size * 2, -(y - size / 2) / size * 2, -fall * down / size * 2, 2];
+      const behind = rand() < .08 ? rand() * .04 : rand() * .98;
+      const at = (x + rand() - size / 2) / size * 2;
+      if (rand() < .12) return [at, 1 - (y + fall) / size * 2, fall * .24 / size, 3 + behind];
+      return [at, 1 - y / size * 2, -fall * 1.76 / size, 2 + behind];
     }
     const from = i < count * .54 ? edge : inside;
     const [x, y] = from[Math.floor(rand() * from.length)];
@@ -205,7 +240,17 @@ attribute vec4 a, b, c, d, s;
 uniform vec4 from, to, boxFrom, boxTo;
 uniform vec2 size, look;
 uniform float mixed, time, blink, dots, start, beat;
+uniform vec2 rim[48];
 varying float light, tint, side, fresh;
+
+float seen(vec2 at) {
+  float column = clamp((at.x + .3) / .72, 0., .9999) * 47.;
+  int i = int(column);
+  vec2 edge = mix(rim[i], rim[i + 1], fract(column));
+  float high = mix(edge.x, edge.y, blink * .88);
+  float low = mix(edge.y, edge.x, blink * .12);
+  return smoothstep(.004, .016, high - at.y) * smoothstep(.004, .016, at.y - low);
+}
 
 /* The third number is how much of the light is left, the fourth how new the data is */
 vec4 place(vec4 which, vec4 box) {
@@ -215,13 +260,12 @@ vec4 place(vec4 which, vec4 box) {
   float young = 0.;
   if (which.x > .5) {
     if (p.w > 1.5) {
-      at = vec3(p.x, p.y + p.z * blink, 0.);
-      shown = mix(.08, 1.9, sqrt(blink));
+      float shut = blink - fract(p.w);
+      at = vec3(p.x, p.y + p.z * shut, 0.);
+      shown = smoothstep(0., .03, shut) * 1.2;
     } else if (p.w > .5) {
-      at.xy += look * vec2(.075, .05);
-      float upper = .6155 * at.x + .1556;
-      float lower = -.025 - sqrt(max(0., .125 - (at.x - .064) * (at.x - .064)));
-      shown = 1. - step(.02, blink) * smoothstep(-.015, .015, at.y - mix(upper, lower, blink));
+      at = vec3(at.xy + look * vec2(.075, .05), 0.);
+      shown = seen(at.xy);
     }
     at.xy += look * at.z * .3;
     at.xy += .004 * vec2(sin(time * .9 + s.x * 40.), cos(time * .8 + s.y * 40.));
@@ -290,7 +334,8 @@ function light() {
   gl.linkProgram(program);
   gl.useProgram(program);
 
-  const count = innerWidth < 760 ? 7000 : 15000;
+  const count = innerWidth < 760 ? 8000 : 17000;
+  document.querySelector('#points').textContent = count.toLocaleString('en');
   const rand = random(20261224);
   const shapes = { eye: eye(count, rand), screen: screenEdge(count, rand), heart: heart(count, rand), discs: discs(count, rand) };
   const names = Object.keys(shapes);
@@ -306,7 +351,8 @@ function light() {
     gl.enableVertexAttribArray(at);
     gl.vertexAttribPointer(at, 4, gl.FLOAT, false, stride * 4, i * 16);
   });
-  const uniform = Object.fromEntries(['from', 'to', 'boxFrom', 'boxTo', 'size', 'look', 'mixed', 'time', 'blink', 'dots', 'start', 'beat', 'left', 'right', 'bright'].map(name => [name, gl.getUniformLocation(program, name)]));
+  const uniform = Object.fromEntries(['from', 'to', 'boxFrom', 'boxTo', 'size', 'look', 'mixed', 'time', 'blink', 'dots', 'start', 'beat', 'left', 'right', 'bright', 'rim'].map(name => [name, gl.getUniformLocation(program, name)]));
+  gl.uniform2fv(uniform.rim, RIM);
   gl.enable(gl.BLEND);
   gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
 
@@ -341,6 +387,16 @@ function light() {
     if (shape === 'heart') return [x, y + h * .06, w * 1.16, h * 1.28];
     const s = shape === 'eye' ? Math.min(w * .98, h * 1.62, 620) : Math.min(w * .98, h * 1.7);
     return [x, y, s, s];
+  }
+
+  /* 70 ms to close, 180 ms to open, never at regular times, and now and then twice */
+  let next = 0;
+  function lids(time) {
+    const t = time - next;
+    if (t > .28) next = time + (Math.random() < .18 ? .1 : 2.2 + Math.random() * 4.6);
+    if (t < 0 || t > .28) return 0;
+    if (t < .07) return (t / .07) ** 1.5;
+    return t < .1 ? 1 : (1 - (t - .1) / .18) ** 2;
   }
 
   let began = 0;
@@ -378,7 +434,7 @@ function light() {
     gl.uniform2fv(uniform.look, calm.matches ? [0, 0] : look);
     gl.uniform1f(uniform.mixed, mixed);
     gl.uniform1f(uniform.time, calm.matches ? 0 : time % 3600);
-    gl.uniform1f(uniform.blink, 0);
+    gl.uniform1f(uniform.blink, calm.matches ? 0 : lids(time));
     gl.uniform1f(uniform.beat, calm.matches ? 0 : beat);
     gl.uniform1f(uniform.start, calm.matches ? 1 : clamp((now - began) / 2300));
     gl.uniform3fv(uniform.left, colors[0]);

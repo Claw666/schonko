@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Schonko: my own streaming service, running at home</title>
+<title>Schonko: my own media service, running at home</title>
 <meta name="description" content="Schonko Stream plays films and series on every screen. Schonko Control shows if everything behind it works. Both run on a small Mac at home, built from open source projects.">
 <meta name="theme-color" content="#05070b">
 <meta name="color-scheme" content="dark">
@@ -11,12 +11,12 @@
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://csongorkocsis.com/schonko/">
 <meta property="og:title" content="Schonko">
-<meta property="og:description" content="My own streaming service, running at home.">
-<meta property="og:image" content="https://csongorkocsis.com/schonko/img/share.jpg">
+<meta property="og:description" content="My own media service, running at home.">
+<meta property="og:image" content="https://csongorkocsis.com/schonko/img/share.jpg?v=2">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="style.css?v=4">
-<script src="page.js?v=5" defer></script>
+<link rel="stylesheet" href="style.css?v=5">
+<script src="page.js?v=6" defer></script>
 </head>
 <body>
 <svg width="0" height="0" aria-hidden="true" style="position:absolute">
@@ -35,7 +35,7 @@
 <main id="top">
   <section class="hero" data-part="home">
     <div class="stage" data-shape="eye"><svg class="still"><use href="#eye"/></svg></div>
-    <h1>My own streaming service, running at home</h1>
+    <h1>My own media service, running at home</h1>
     <p class="lede"><b>Stream</b> plays the films. <b>Control</b> keeps an eye on everything behind it. Both run on one small Mac, and are built out of open source projects.</p>
   </section>
 
@@ -109,7 +109,7 @@
     <div class="open discs">
       <div>
         <h2>Control</h2>
-        <p>A streaming service at home is also a server at home. Control is the one page that tells me if everything works, on my phone or on my laptop.</p>
+        <p>A media service at home is also a server at home. Control is the one page that tells me if everything works, on my phone or on my laptop.</p>
       </div>
       <figure>
         <div class="stage" data-shape="discs"></div>
@@ -185,6 +185,23 @@
       <li><h3>Your screen</h3><p>The original picture whenever your device can play it.</p></li>
     </ol>
     <p class="built">Built with <a href="https://jellyfin.org">Jellyfin</a>, <a href="https://seerr.dev">Seerr</a>, <a href="https://immich.app">Immich</a>, <a href="https://streamyfin.app">Streamyfin</a>, <a href="https://grafana.com/oss/grafana/">Grafana</a>, <a href="https://prometheus.io">Prometheus</a> and <a href="https://pi-hole.net">Pi-hole</a>. Control, Movie night, the subtitle requests, the plugin for the TV and the look of it all are custom.</p>
+    <div class="loads">
+      <h3>How this page loads</h3>
+      <p>Hand-written HTML, CSS and JavaScript, with no dependencies. The eye isn't a video: your graphics card draws it live, point by point. Pictures wait until you come close, and a film only streams when you get to it.</p>
+      <div class="bar" aria-hidden="true"><i style="flex-grow:17"></i><i style="flex-grow:19"></i><i style="flex-grow:21"></i></div>
+      <ul>
+        <li>Markup <b>17 KB</b></li>
+        <li>Styles <b>19 KB</b></li>
+        <li>Script <b>21 KB</b></li>
+      </ul>
+      <dl>
+        <div><dt id="code">19 KB</dt><dd>of code over the wire, compressed</dd></div>
+        <div><dt id="first">0.6 MB</dt><dd>before you scroll, pictures included</dd></div>
+        <div><dt>0</dt><dd>webfonts and frameworks</dd></div>
+        <div><dt id="points">17,000</dt><dd>points of light, drawn live</dd></div>
+      </dl>
+      <p class="note">Type is the system font of your device, so nothing is downloaded to show a letter. <span id="sofar" hidden></span></p>
+    </div>
   </section>
 </main>
 
