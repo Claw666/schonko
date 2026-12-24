@@ -130,6 +130,13 @@ section { position: relative; }
 .family li { display: grid; justify-items: center; gap: 10px; }
 .family svg { width: 74px; height: 45px; color: var(--c); transition: scale .5s var(--out); }
 .family li:hover svg { scale: 1.14; }
+.next { margin-top: clamp(64px, 8vw, 110px); text-align: center; }
+.soon { margin-top: clamp(26px, 3vw, 40px); color: var(--soft); }
+.soon svg { overflow: visible; color: transparent; stroke: var(--c); stroke-width: 9; stroke-dasharray: 34 22; animation: march 3s linear infinite, wake 7.5s ease-in-out infinite; }
+.soon li:nth-child(2) svg { animation-delay: 0s, 2.5s; }
+.soon li:nth-child(3) svg { animation-delay: 0s, 5s; }
+@keyframes march { to { stroke-dashoffset: -112; } }
+@keyframes wake { 0%, 34%, 100% { color: transparent; filter: none; } 14%, 20% { color: color-mix(in srgb, var(--c) 55%, transparent); filter: drop-shadow(0 0 14px var(--c)); } }
 
 .way { list-style: none; position: relative; container-type: inline-size; margin: clamp(60px, 8vw, 110px) auto 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: clamp(20px, 3vw, 44px); }
 .way::before { content: ""; position: absolute; top: 6px; left: 0; right: 0; height: 2px; background: linear-gradient(90deg, var(--line), var(--line)); }
@@ -171,6 +178,7 @@ details p { margin-top: 8px; }
   .keys { position: relative; inset: auto; justify-content: center; margin-top: 16px; }
   .family { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; padding: 0 var(--gap); }
   .family svg { width: 58px; height: 35px; }
+  .soon { grid-template-columns: repeat(3, 1fr); }
   .phones { width: 100%; grid-template-columns: 1fr 2.1fr 1fr; }
   .phones .phone:nth-child(1), .phones .phone:nth-child(3) { width: 210%; max-width: none; }
   .phones .phone:nth-child(1) { transform: translateX(-6%) rotateY(24deg) scale(.84); }

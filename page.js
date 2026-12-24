@@ -24,7 +24,7 @@ const seen = new IntersectionObserver(entries => {
     seen.unobserve(entry.target);
   }
 }, { rootMargin: '0px 0px -12% 0px' });
-for (const part of all('.open h2, .open p, .words, .small li, .reading, .three > div, .way li, .built, .family li, .bye')) {
+for (const part of all('.open h2, .open p, .words, .small li, .reading, .three > div, .way li, .built, .family li, .next, .bye')) {
   part.classList.add('rise');
   seen.observe(part);
 }
