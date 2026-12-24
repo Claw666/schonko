@@ -205,13 +205,14 @@ attribute vec4 a, b, c, d, s;
 uniform vec4 from, to, boxFrom, boxTo;
 uniform vec2 size, look;
 uniform float mixed, time, blink, dots, start, beat;
-varying float light, tint, side;
+varying float light, tint, side, fresh;
 
-/* The third number is how much of the light is left */
-vec3 place(vec4 which, vec4 box) {
+/* The third number is how much of the light is left, the fourth how new the data is */
+vec4 place(vec4 which, vec4 box) {
   vec4 p = a * which.x + b * which.y + c * which.z + d * which.w;
   vec3 at = p.xyz;
   float shown = 1.;
+  float young = 0.;
   if (which.x > .5) {
     if (p.w > 1.5) {
       at = vec3(p.x, p.y + p.z * blink, 0.);
@@ -232,17 +233,19 @@ vec3 place(vec4 which, vec4 box) {
   } else {
     float turn = p.x + time * (.5 - p.y * .55);
     float hand = p.w > 2.5 ? 1. : -1.;
+    young = pow(1. - mod(time * 1.5 - p.y * 5. - turn, 6.2832) / 6.2832, 1.7);
+    shown = .8 + young * .7;
     at = vec3(cos(turn) * p.y, sin(turn) * p.y * .52, 0.);
     float lean = -.24;
     at.xy = mat2(cos(lean), sin(lean), -sin(lean), cos(lean)) * at.xy;
     at.xy += vec2(hand * .5, hand * -.05) + look * .02 + p.z * .5;
   }
-  return vec3(box.xy + at.xy * box.zw, shown);
+  return vec4(box.xy + at.xy * box.zw, shown, young);
 }
 
 void main() {
   float own = smoothstep(s.z * .5, s.z * .5 + .5, mixed);
-  vec3 there = mix(place(from, boxFrom), place(to, boxTo), own);
+  vec4 there = mix(place(from, boxFrom), place(to, boxTo), own);
   vec2 p = there.xy;
   float way = sin(own * 3.1416);
   p += way * size.y * .13 * vec2(sin(s.x * 30. + time * .7), cos(s.y * 30. + time * .6));
@@ -255,6 +258,7 @@ void main() {
   float twinkle = .72 + .28 * sin(time * (1. + s.y * 2.) + s.x * 60.);
   light = mix(there.z * twinkle * mix(.8, .55, way), .3 * twinkle, dust) * mix(.4, 1., come);
   tint = s.y;
+  fresh = there.w * (1. - dust);
   side = step(s.w, smoothstep(-.42, .42, p.x / size.y));
   gl_PointSize = dots * (.75 + s.x * s.x * 1.5);
 }`;
@@ -263,11 +267,12 @@ const FRAGMENT = `
 precision mediump float;
 uniform vec3 left, right;
 uniform float bright;
-varying float light, tint, side;
+varying float light, tint, side, fresh;
 void main() {
   float d = length(gl_PointCoord - .5);
   float glow = smoothstep(.5, .08, d);
-  gl_FragColor = vec4(mix(mix(left, right, side), vec3(1.), smoothstep(.84, 1., tint) * .7), glow * light * bright);
+  vec3 color = mix(mix(left, right, side), vec3(.1, .5, 1.), smoothstep(.12, .6, fresh));
+  gl_FragColor = vec4(mix(color, vec3(1.), max(smoothstep(.84, 1., tint) * .7, smoothstep(.93, 1., fresh) * .85)), glow * light * bright);
 }`;
 
 function light() {

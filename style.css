@@ -103,6 +103,8 @@ section { position: relative; }
 .small b { color: var(--text); font-weight: 600; }
 
 .discs { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: var(--gap); align-items: center; }
+.discs figure { margin: 0; }
+.discs figcaption { margin-top: clamp(-90px, -6vw, -38px); }
 .discs .stage { height: clamp(240px, 34vw, 520px); }
 .compare { width: min(94vw, 1160px); margin: clamp(56px, 7vw, 100px) auto 0; perspective: 1500px; }
 .compare .shot { --cut: 72%; }
@@ -157,7 +159,7 @@ details p { margin-top: 8px; }
   .shot .over.phone { width: 30%; right: 4%; bottom: -26%; }
   .ask { padding-bottom: 30vw; }
   .flip { padding-bottom: 14vw; }
-  .discs .stage { order: -1; }
+  .discs figure { order: -1; margin-bottom: 30px; }
   .way { grid-template-columns: 1fr; gap: 34px; }
   .way::before { inset: 0 auto 0 6px; width: 2px; height: auto; }
   .way::after { left: 4px; top: 0; width: 6px; height: 90px; background: linear-gradient(transparent, var(--accent) 70%, #fff); animation-name: fall; }
