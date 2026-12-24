@@ -24,7 +24,7 @@ const seen = new IntersectionObserver(entries => {
     seen.unobserve(entry.target);
   }
 }, { rootMargin: '0px 0px -12% 0px' });
-for (const part of all('.open h2, .open p, .words, .small li, .reading, .three > div, .way li, .built, .family li, .next, .loads h3, .loads > p, .loads dl > div, .bye')) {
+for (const part of all('.open h2, .open p, .words, .small li, .reading, .three > div, .way li, .built, .family li, .next, .radar, .guard h3, .guard > div > p, .guard li, .loads h3, .loads > p, .loads dl > div, .bye')) {
   part.classList.add('rise');
   seen.observe(part);
 }
@@ -300,7 +300,7 @@ void main() {
   p = mix(p, far, dust);
   gl_Position = vec4(p / size * 2., 0., 1.);
   float twinkle = .72 + .28 * sin(time * (1. + s.y * 2.) + s.x * 60.);
-  light = mix(there.z * twinkle * mix(.8, .55, way), .3 * twinkle, dust) * mix(.4, 1., come);
+  light = mix(there.z * twinkle * mix(.8, .55, way), .3 * twinkle, dust) * smoothstep(0., .28, start) * mix(.4, 1., come);
   tint = s.y;
   fresh = there.w * (1. - dust);
   side = step(s.w, smoothstep(-.42, .42, p.x / size.y));
@@ -322,13 +322,16 @@ void main() {
 function light() {
   const canvas = document.querySelector('#light');
   const gl = canvas.getContext('webgl', { antialias: false, premultipliedAlpha: false, powerPreference: 'low-power' });
-  if (!gl) return;
+  if (!gl) return root.classList.add('flat');
   const program = gl.createProgram();
   for (const [type, code] of [[gl.VERTEX_SHADER, VERTEX], [gl.FRAGMENT_SHADER, FRAGMENT]]) {
     const shader = gl.createShader(type);
     gl.shaderSource(shader, code);
     gl.compileShader(shader);
-    if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) return console.error(gl.getShaderInfoLog(shader));
+    if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+      root.classList.add('flat');
+      return console.error(gl.getShaderInfoLog(shader));
+    }
     gl.attachShader(program, shader);
   }
   gl.linkProgram(program);
@@ -436,7 +439,7 @@ function light() {
     gl.uniform1f(uniform.time, calm.matches ? 0 : time % 3600);
     gl.uniform1f(uniform.blink, calm.matches ? 0 : lids(time));
     gl.uniform1f(uniform.beat, calm.matches ? 0 : beat);
-    gl.uniform1f(uniform.start, calm.matches ? 1 : clamp((now - began) / 2300));
+    gl.uniform1f(uniform.start, calm.matches ? 1 : clamp((now - began) / 1800));
     gl.uniform3fv(uniform.left, colors[0]);
     gl.uniform3fv(uniform.right, colors[1]);
     const bright = 1.3 - clamp((near - .5) * 1.4, 0, .75);
@@ -449,7 +452,6 @@ function light() {
     }
     if (!calm.matches && !document.hidden) requestAnimationFrame(draw);
   }
-  root.classList.add('lit');
   requestAnimationFrame(draw);
   document.addEventListener('visibilitychange', () => { if (!document.hidden && !calm.matches) requestAnimationFrame(draw); });
   if (calm.matches) for (const what of ['scroll', 'resize']) addEventListener(what, () => requestAnimationFrame(draw), { passive: true });
