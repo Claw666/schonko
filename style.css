@@ -181,6 +181,7 @@ details p { margin-top: 8px; }
   .ask { padding-bottom: 30vw; }
   .flip { padding-bottom: 14vw; }
   .discs figure { order: -1; margin-bottom: 30px; }
+  .loads dl { grid-template-columns: 1fr 1fr; }
   .way { grid-template-columns: 1fr; gap: 34px; }
   .way::before { inset: 0 auto 0 6px; width: 2px; height: auto; }
   .way::after { left: 4px; top: 0; width: 6px; height: 90px; background: linear-gradient(transparent, var(--accent) 70%, #fff); animation-name: fall; }
@@ -193,7 +194,6 @@ details p { margin-top: 8px; }
   .family { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; padding: 0 var(--gap); }
   .family svg { width: 58px; height: 35px; }
   .soon { grid-template-columns: repeat(3, 1fr); }
-  .loads dl { grid-template-columns: 1fr 1fr; }
   .loads ul { gap: 6px 14px; font-size: 14px; }
   .loads li::before { margin-right: 6px; }
   .phones { width: 100%; grid-template-columns: 1fr 2.1fr 1fr; }
