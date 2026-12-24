@@ -15,9 +15,20 @@
 <meta property="og:image" content="https://csongorkocsis.com/schonko/img/share.jpg?v=2">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="style.css?v=8">
-<script src="page.js?v=8" defer></script>
-<noscript><style>.still { visibility: visible !important; } .wash { display: block !important; }</style></noscript>
+<script>
+{
+  let kept;
+  try { kept = localStorage.getItem('schonko-lang'); } catch {}
+  if ((new URLSearchParams(location.search).get('lang') || kept || navigator.language || '').startsWith('hu')) {
+    document.documentElement.lang = 'hu';
+    document.documentElement.classList.add('wait');
+    window.words = fetch('hu.json?v=1').then(file => file.json());
+  }
+}
+</script>
+<link rel="stylesheet" href="style.css?v=9">
+<script src="page.js?v=9" defer></script>
+<noscript><style>.still { visibility: visible !important; } .wash { display: block !important; } .lang { display: none !important; }</style></noscript>
 </head>
 <body>
 <svg width="0" height="0" aria-hidden="true" style="position:absolute">
@@ -30,7 +41,7 @@
   <a class="logo" href="#top" aria-label="Schonko, to the top">
     <svg viewBox="147 320 1595 265" aria-hidden="true" fill="#fff" fill-rule="evenodd"><path d="M340 391L324 419C305 410 282 404 259 404C234 404 216 411 216 424C216 437 234 440 270 446C320 454 347 467 347 504C347 539 310 564 257 564C220 564 189 552 167 533L185 503C207 521 232 531 258 531C286 531 304 522 304 508C304 494 288 490 253 484C197 475 172 461 172 428C172 394 209 372 259 372C289 372 318 380 340 391Z"/><path d="M549 404L528 428C511 413 492 405 470 405C430 405 401 432 401 468C401 504 430 531 470 531C492 531 512 522 529 505L551 528C530 551 500 564 468 564C407 564 361 524 361 468C361 412 407 372 468 372C499 372 528 383 549 404Z"/><path d="M573 376H610V449H717V376H755V560H717V481H610V560H573Z"/><path d="M880 371C939 371 985 413 985 468C985 523 939 565 880 565C821 565 775 523 775 468C775 413 821 371 880 371ZM880 404C842 404 814 431 814 468C814 505 842 532 880 532C918 532 946 505 946 468C946 431 918 404 880 404Z"/><path d="M1009 376H1045L1155 504V376H1191V560H1155L1045 430V560H1009Z"/><path d="M1220 376H1257V560H1220Z"/><g transform="translate(4 0)"><path d="M1257 467Q1362 356 1485 341Q1395 368 1305 465L1400 560H1348Z"/><g class="iris" transform="translate(1375 461) scale(.67) translate(-684 -927)"><path d="M699 1028C647 933 745 855 904 797C991 765 1092 752 1195 764C1137 770 1082 783 1037 808C1071 835 1089 877 1089 927C1089 1011 1022 1078 939 1078C869 1078 813 1030 796 968C746 953 703 978 699 1028ZM990 829C946 847 898 866 862 892C845 904 839 918 842 937C850 988 891 1022 939 1022C993 1022 1037 977 1037 922C1037 883 1018 848 990 829Z"/><circle cx="903" cy="906" r="46"/></g></g></svg>
   </a>
-  <nav aria-label="On this page"><a href="#stream">Stream</a><a href="#control">Control</a><a href="#inside">Inside</a></nav>
+  <nav aria-label="On this page"><a href="#stream">Stream</a><a href="#control">Control</a><a href="#inside">Inside</a><button class="lang" type="button" aria-label="Magyarul"><span lang="en">EN</span><span lang="hu">HU</span></button></nav>
 </header>
 
 <main id="top">

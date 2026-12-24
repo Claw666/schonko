@@ -17,6 +17,54 @@ function follow() {
 addEventListener('scroll', follow, { passive: true });
 follow();
 
+/* The page is written in English. hu.json has the Hungarian text for each English one. */
+let hungarian = {};
+const texts = [];
+const refresh = [];
+const say = text => root.lang === 'hu' && hungarian[text] || text;
+const number = (value, digits = 0) => value.toLocaleString(root.lang, { minimumFractionDigits: digits, maximumFractionDigits: digits });
+function collect() {
+  const add = (node, what, text) => text && hungarian[text.trim()] && texts.push([node, what, text]);
+  for (const element of all('title, h1, h2, h3, p, li, dd, figcaption, summary, nav a')) {
+    if (add(element, 'innerHTML', element.innerHTML)) continue;
+    for (const node of element.childNodes) if (node.nodeType === 3) add(node, 'data', node.data);
+  }
+  for (const what of ['alt', 'aria-label']) for (const element of all(`[${what}]`)) if (!element.closest('.keys')) add(element, what, element.getAttribute(what));
+}
+async function speak(lang) {
+  if (lang === 'hu' && !texts.length) {
+    try {
+      hungarian = await (window.words ??= fetch('hu.json?v=1').then(file => file.json()));
+      collect();
+    } catch {
+      window.words = null;
+      lang = 'en';
+    }
+  }
+  /* Longer or shorter text must not move the part you are reading */
+  const away = element => Math.abs(element.getBoundingClientRect().top - innerHeight * .4);
+  const here = all('main h1, main h2, main h3, main p, figcaption, footer p').reduce((a, b) => away(b) < away(a) ? b : a);
+  const before = here.getBoundingClientRect().top;
+  root.lang = lang;
+  for (const [node, what, text] of texts) {
+    const word = text.replace(text.trim(), () => say(text.trim()));
+    if (what in node) node[what] = word;
+    else node.setAttribute(what, word);
+  }
+  document.querySelector('.lang').ariaLabel = lang === 'hu' ? 'In English' : 'Magyarul';
+  refresh.forEach(again => again());
+  if (scrollY) scrollBy({ top: here.getBoundingClientRect().top - before, behavior: 'instant' });
+  root.classList.remove('wait');
+}
+document.querySelector('.lang').onclick = async () => {
+  await speak(root.lang === 'hu' ? 'en' : 'hu');
+  try { localStorage.setItem('schonko-lang', root.lang); } catch {}
+  const to = new URL(location);
+  if (root.lang === 'hu') to.searchParams.set('lang', 'hu');
+  else to.searchParams.delete('lang');
+  history.replaceState(null, '', to);
+};
+
 /* Words come in once */
 const seen = new IntersectionObserver(entries => {
   for (const entry of entries) {
@@ -56,16 +104,17 @@ function weigh() {
   const code = ['', '.css', '.js'].map((end, i) => i ? files.find(file => new URL(file.name).pathname.endsWith(end)) : files[0]);
   const sum = list => list.reduce((total, file) => total + file.encodedBodySize, 0);
   if (!code.every(file => file?.encodedBodySize)) return;
-  const text = bytes => bytes < 1e5 ? `${Math.round(bytes / 1000)} KB` : `${(bytes / 1e6).toFixed(1)} MB`;
+  const text = bytes => bytes < 1e5 ? `${number(Math.round(bytes / 1000))}\u00a0KB` : `${number(bytes / 1e6, 1)}\u00a0MB`;
   const show = (id, value) => { document.querySelector(id).textContent = value; };
   all('.loads .bar i').forEach((part, i) => { part.style.flexGrow = code[i].decodedBodySize / 1000; });
   all('.loads li b').forEach((part, i) => { part.textContent = text(code[i].decodedBodySize); });
   show('#code', text(sum(code)));
-  weigh.first ??= text(sum(files));
-  show('#first', weigh.first);
-  show('#sofar', `Up to here your browser loaded ${text(sum(files))} in ${new Set(files.map(file => file.name)).size} files. The films come on top, up to 9 MB each if you watch to the end.`);
+  weigh.first ??= sum(files);
+  show('#first', text(weigh.first));
+  show('#sofar', say('Up to here your browser loaded {size} in {files} files. The films come on top, up to 9 MB each if you watch to the end.').replace('{size}', text(sum(files))).replace('{files}', new Set(files.map(file => file.name)).size));
   document.querySelector('#sofar').hidden = false;
 }
+refresh.push(() => weigh.first && weigh());
 addEventListener('load', () => {
   const start = () => {
     if (weigh.first) return;
@@ -101,16 +150,16 @@ const films = all('.film').map(film => {
   keys.innerHTML = '<button type="button" class="big"></button><button type="button"></button><button type="button"></button>';
   const [sound, play, full] = keys.children;
   full.innerHTML = svg('full');
-  full.ariaLabel = 'Full screen';
   video.controls = false;
   screen.append(keys);
   const state = { video, stopped: calm.matches };
 
   function show() {
-    sound.innerHTML = video.muted ? `${svg('sound')}<span>Play with sound</span>` : `${svg('mute')}<span>Sound off</span>`;
-    sound.ariaLabel = video.muted ? 'Play with sound' : 'Sound off';
+    sound.innerHTML = video.muted ? `${svg('sound')}<span>${say('Play with sound')}</span>` : `${svg('mute')}<span>${say('Sound off')}</span>`;
+    sound.ariaLabel = say(video.muted ? 'Play with sound' : 'Sound off');
     play.innerHTML = svg(video.paused ? 'play' : 'pause');
-    play.ariaLabel = video.paused ? 'Play' : 'Pause';
+    play.ariaLabel = say(video.paused ? 'Play' : 'Pause');
+    full.ariaLabel = say('Full screen');
     screen.classList.toggle('playing', !video.paused);
   }
   function light() {
@@ -144,6 +193,7 @@ const films = all('.film').map(film => {
   video.onplay = () => { show(); light(); };
   video.onpause = show;
   video.onvolumechange = show;
+  refresh.push(show);
   show();
   new IntersectionObserver(([entry]) => {
     if (document.fullscreenElement) return;
@@ -375,21 +425,23 @@ function light() {
 
   const small = innerWidth < 760;
   const count = small ? 8000 : 17000;
-  document.querySelector('#points').textContent = count.toLocaleString('en');
+  const points = () => { document.querySelector('#points').textContent = number(count); };
+  refresh.push(points);
+  points();
   const rand = random(20261224);
   const shapes = { eye: eye(count, rand), screen: screenEdge(count, rand), heart: heart(count, rand), discs: discs(count, rand) };
   const names = Object.keys(shapes);
   const seeds = Array.from({ length: count }, () => [rand(), rand(), rand(), rand()]);
   const stride = 20;
-  const points = new Float32Array(count * stride);
+  const cloud = new Float32Array(count * stride);
   shapes.eye.sort(() => rand() - .5);
-  for (let i = 0; i < count; i++) points.set([...names.flatMap(name => shapes[name][i]), ...seeds[i]], i * stride);
+  for (let i = 0; i < count; i++) cloud.set([...names.flatMap(name => shapes[name][i]), ...seeds[i]], i * stride);
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
   gl.enableVertexAttribArray(5);
   gl.vertexAttribPointer(5, 2, gl.FLOAT, false, 0, 0);
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
-  gl.bufferData(gl.ARRAY_BUFFER, points, gl.STATIC_DRAW);
+  gl.bufferData(gl.ARRAY_BUFFER, cloud, gl.STATIC_DRAW);
   ['a', 'b', 'c', 'd', 's'].forEach((name, i) => {
     const at = gl.getAttribLocation(program, name);
     gl.enableVertexAttribArray(at);
@@ -516,3 +568,4 @@ function light() {
   if (calm.matches) for (const what of ['scroll', 'resize']) addEventListener(what, () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(draw); }, { passive: true });
 }
 light();
+if (root.lang === 'hu') speak('hu');
